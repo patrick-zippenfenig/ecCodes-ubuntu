@@ -13,6 +13,7 @@ mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' pac
 # identical across builds on different architectures.
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(stat -c %Y eccodes/NEWS)}
 cp -a packaging/debian eccodes/debian
+bash scripts/build-static-aec.sh
 cd eccodes
 # The suffix also sorts after the previous combined VERSION~DISTRO package.
 version="${ECCODES_VERSION}-1~${DISTRO}"

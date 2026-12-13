@@ -8,11 +8,14 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 override_dh_auto_configure:
 	dh_auto_configure -- \
+		-DCMAKE_MODULE_PATH=$(CURDIR)/debian/cmake \
+		-DAEC_DIR=$(CURDIR)/debian/aec \
 		-DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
 		-DCMAKE_INSTALL_INCLUDEDIR=include/$(DEB_HOST_MULTIARCH) \
 		-DBUILD_SHARED_LIBS=BOTH -DLIBS_VERSION=0 -DLIBS_SOVERSION=0 \
 		-DENABLE_FORTRAN=ON -DENABLE_ECCODES_THREADS=ON \
 		-DENABLE_NETCDF=ON -DENABLE_JPG=ON -DENABLE_PNG=ON -DENABLE_AEC=ON \
+		-DENABLE_USE_SHARED_LIB_AEC=OFF \
 		-DENABLE_MEMFS=OFF -DENABLE_INSTALL_ECCODES_DEFINITIONS=ON \
 		-DENABLE_INSTALL_ECCODES_SAMPLES=ON \
 		-DENABLE_RPATHS=OFF -DENABLE_RELATIVE_RPATHS=OFF \
@@ -22,9 +25,15 @@ override_dh_auto_configure:
 # tests run separately in a fresh container, using only the produced packages.
 override_dh_auto_test:
 
+execute_after_dh_auto_build:
+	bash debian/merge-static-aec.sh
+
 execute_after_dh_auto_install:
 	# Upstream's relative pkg-config prefix assumes a non-multiarch libdir.
 	sed -i -e 's|^prefix=.*|prefix=/usr|' -e 's|-l$${libdir}/lib\([^ ]*\)\.so|-l\1|g' debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/pkgconfig/*.pc
+	# ecbuild serializes AEC/OpenMP generator expressions as invalid linker flags.
+	# AEC is embedded; these are the remaining dependencies of our static build.
+	sed -i 's|^libs_private=.*|libs_private=-lopenjp2 -lpng -lz -lm -lstdc++ -pthread|' debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/pkgconfig/*.pc
 
 	# The exported static Fortran target links Threads::Threads.
 	printf '\ninclude(CMakeFindDependencyMacro)\nfind_dependency(Threads)\n' >> debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/cmake/eccodes/eccodes-config.cmake

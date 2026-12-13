@@ -15,6 +15,8 @@ for package in "${packages[@]}"; do
     test "$(dpkg-deb -f "$file" Architecture)" = "$architecture"
     test -z "$(dpkg-deb -f "$file" Provides)"
     test -z "$(dpkg-deb -f "$file" Conflicts)"
+    # The bundled codec must not add a direct system libaec dependency.
+    if dpkg-deb -f "$file" Depends | grep -E '(^|[, ])libaec'; then exit 1; fi
     files+=("$file")
 done
 
@@ -54,9 +56,32 @@ cd "$work_dir"
 
 cat > smoke.c <<'C'
 #include <eccodes.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
 int main(void) {
     codes_handle *handle = codes_handle_new_from_samples(NULL, "GRIB2");
     if (!handle) return 1;
+    size_t count = 0, packing_length = 10, message_length = 0;
+    const void *message = NULL;
+    if (codes_get_size(handle, "values", &count) || count < 2) return 2;
+    double *values = malloc(count * sizeof(*values));
+    if (!values) return 3;
+    for (size_t i = 0; i < count; ++i) values[i] = (double)(i % 97) / 4;
+    if (codes_set_string(handle, "packingType", "grid_ccsds", &packing_length) ||
+        codes_set_long(handle, "bitsPerValue", 24) ||
+        codes_set_double_array(handle, "values", values, count) ||
+        codes_get_message(handle, &message, &message_length)) return 4;
+    codes_handle *decoded = codes_handle_new_from_message_copy(NULL, message, message_length);
+    if (!decoded || codes_get_double_array(decoded, "values", values, &count)) return 5;
+    char packing[32];
+    packing_length = sizeof(packing);
+    if (codes_get_string(decoded, "packingType", packing, &packing_length) ||
+        strcmp(packing, "grid_ccsds")) return 7;
+    for (size_t i = 0; i < count; ++i)
+        if (!isfinite(values[i]) || fabs(values[i] - (double)(i % 97) / 4) > 0.0001) return 6;
+    free(values);
+    codes_handle_delete(decoded);
     return codes_handle_delete(handle);
 }
 C
@@ -92,12 +117,19 @@ check_installation() {
     test -f "/usr/lib/$multiarch/libeccodes_static.a"
     test -f "/usr/lib/$multiarch/libeccodes_f90_static.a"
     readelf -d "/usr/lib/$multiarch/libeccodes.so.0" | grep -F 'Library soname: [libeccodes.so.0]'
+    if readelf -d "/usr/lib/$multiarch/libeccodes.so.0" | grep -E 'NEEDED.*libaec'; then exit 1; fi
+    # AEC's public symbols must not interpose on another library's codec.
+    if nm -D --defined-only "/usr/lib/$multiarch/libeccodes.so.0" | grep -E ' aec_'; then exit 1; fi
     grib_ls -V
     grib_get -p edition /usr/share/eccodes/samples/GRIB2.tmpl | grep -x 2
     # These flags deliberately undergo shell splitting, as pkg-config intends.
     # shellcheck disable=SC2046
     cc smoke.c $(pkg-config --cflags --libs eccodes) -o smoke
     ./smoke
+    # Ubuntu names the static archive eccodes_static rather than eccodes.
+    # shellcheck disable=SC2046
+    cc smoke.c $(pkg-config --cflags --libs --static eccodes | sed 's/-leccodes/-l:libeccodes_static.a/g') -o smoke-static
+    ./smoke-static
     gfortran -I"/usr/include/$multiarch" smoke.f90 -leccodes_f90 -o smoke-fortran
     ./smoke-fortran
     cmake -S . -B build
@@ -105,6 +137,9 @@ check_installation() {
     ./build/consumer
     ./build/consumer_static
     ./build/consumer_fortran_static
+    for executable in smoke-static build/consumer_static build/consumer_fortran_static; do
+        if readelf -d "$executable" | grep -E 'NEEDED.*(libaec|libeccodes)'; then exit 1; fi
+    done
 }
 check_installation
 
