@@ -18,7 +18,7 @@ jobs:
     outputs:
       version: ${{ steps.upstream.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test release selection
         run: node --test scripts/check-upstream-release.test.cjs
       - name: Find a new stable upstream release
