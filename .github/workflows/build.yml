@@ -2,8 +2,26 @@ on:
   push:
     tags:
       - "*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Upstream ecCodes version to build (X.Y.Z)'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
 
 name: Create repository
+
+concurrency:
+  group: eccodes-publication
+  cancel-in-progress: false
+
+env:
+  ECCODES_VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
   build:
@@ -22,12 +40,18 @@ jobs:
       contents: read
 
     env:
-      ECCODES_VERSION: ${{ github.ref_name }}
       ARCH: ${{ matrix.arch }}
       DISTRO: ${{ matrix.distro }}
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate version
+        run: |
+          if [[ ! "$ECCODES_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected an upstream version in X.Y.Z format" >&2
+            exit 1
+          fi
 
       - name: Fetch source code
         run: |
@@ -81,17 +105,22 @@ jobs:
           merge-multiple: true
           path: packages
 
-      - name: Release
+      - name: Prepare draft release
+        id: release
         uses: ncipollo/release-action@v1
         with:
+          tag: ${{ env.ECCODES_VERSION }}
+          commit: ${{ github.sha }}
           generateReleaseNotes: true
           artifacts: 'packages/*.deb'
           artifactErrorsFailBuild: true
-          draft: false
+          draft: true
+          prerelease: false
+          allowUpdates: true
+          updateOnlyUnreleased: true
 
       - name: Create APT repository
         env:
-          ECCODES_VERSION: ${{ github.ref_name }}
           GPG_PRIVATE: ${{ secrets.GPG_PRIVATE }}
         run: |
           sudo apt-get update
@@ -102,3 +131,16 @@ jobs:
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: repo
+
+      - name: Publish release after successful APT deployment
+        uses: actions/github-script@v9
+        env:
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        with:
+          retries: 3
+          script: |
+            await github.rest.repos.updateRelease({
+              ...context.repo,
+              release_id: Number(process.env.RELEASE_ID),
+              draft: false,
+            });

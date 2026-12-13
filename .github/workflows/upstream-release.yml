@@ -1,0 +1,41 @@
+name: Check upstream ecCodes release
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-release-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.upstream.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test release selection
+        run: node --test scripts/check-upstream-release.test.cjs
+      - name: Find a new stable upstream release
+        id: upstream
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const check = require('./scripts/check-upstream-release.cjs');
+            await check({ github, context, core });
+
+  release:
+    needs: check
+    if: needs.check.outputs.version != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets: inherit

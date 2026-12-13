@@ -39,7 +39,7 @@ The split packages use versioned `Breaks`/`Replaces` to transfer files from the 
 
 The ecCodes packages are built using GitHub Actions and the workflow is available [here](.github/workflows/build.yml). Each Ubuntu release is built in its own Docker container on a native GitHub-hosted runner: `ubuntu-24.04` for `amd64` and `ubuntu-24.04-arm` for `arm64`. No QEMU emulation is required. The five packages are built with Debian debhelper and `dpkg-buildpackage`, with shared-library dependencies generated inside the target Ubuntu release. CI checks fresh installation, C/Fortran consumers, and upgrades from the old combined package. Packages are published to GitHub Releases and a signed APT repository on GitHub Pages. Data and documentation packages are published once per Ubuntu release and shared by both architectures. See [packaging notes](packaging/README.md) for details.
 
-To build a new version, a new tag (like `2.30.0`) must be pushed to this repository to trigger the workflow.
+The [upstream release workflow](.github/workflows/upstream-release.yml) checks `ecmwf/eccodes` daily at 05:23 UTC. When its latest stable release is newer than every stable release published here, it automatically builds and tests all six Ubuntu/architecture combinations, creates the matching tag and release assets, and publishes the APT repository. Drafts, prereleases, and versions already published here are skipped when selecting a new upstream version.
 
 New architectures and distributions can be added on request. Please open an issue ticket.
 
