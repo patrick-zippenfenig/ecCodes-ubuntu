@@ -19,6 +19,8 @@ jobs:
       version: ${{ steps.upstream.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Test release selection
         run: node --test scripts/check-upstream-release.test.cjs
       - name: Find a new stable upstream release
@@ -40,4 +42,5 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.check.outputs.version }}
-    secrets: inherit
+    secrets:
+      GPG_PRIVATE: ${{ secrets.GPG_PRIVATE }}

@@ -9,6 +9,9 @@ on:
         required: true
         type: string
   workflow_call:
+    secrets:
+      GPG_PRIVATE:
+        required: true
     inputs:
       version:
         required: true
@@ -45,6 +48,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Validate version
         run: |
@@ -98,14 +103,13 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     needs:
       - build
     if: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Download packages
@@ -133,6 +137,9 @@ jobs:
         uses: actions/deploy-pages@v5
 
       - name: Publish release after successful APT deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release create "$ECCODES_VERSION" packages/*.deb \
             --target "$GITHUB_SHA" \

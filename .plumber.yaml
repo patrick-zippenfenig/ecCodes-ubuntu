@@ -1,0 +1,9 @@
+extends: plumber:default
+version: "2.0"
+
+github:
+  controls:
+    tagMustBeProtected:
+      # Automatic releases create tags with GITHUB_TOKEN. Keep checking that
+      # existing tags are protected against modification and deletion.
+      requireCreationRestricted: false

@@ -26,14 +26,6 @@ Packages follow Ubuntu's split:
 
 `libeccodes0` automatically installs `libeccodes-data`. Install `libeccodes-dev` to compile applications and `libeccodes-doc` for documentation.
 
-When upgrading from this repository's older combined `libeccodes0` package, explicitly install the packages you need. To retain all previously bundled components:
-
-```bash
-sudo apt install libeccodes0 libeccodes-dev libeccodes-data libeccodes-tools libeccodes-doc
-```
-
-The split packages use versioned `Breaks`/`Replaces` to transfer files from the older combined package. They no longer declare that `libeccodes0` provides or conflicts with the other four packages.
-
 
 ## Contributing
 
