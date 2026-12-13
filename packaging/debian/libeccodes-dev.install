@@ -1,0 +1,8 @@
+usr/include/*/*.h
+usr/include/*/*.mod
+usr/lib/*/libeccodes.so
+usr/lib/*/libeccodes_f90.so
+usr/lib/*/libeccodes_static.a
+usr/lib/*/libeccodes_f90_static.a
+usr/lib/*/cmake/eccodes
+usr/lib/*/pkgconfig

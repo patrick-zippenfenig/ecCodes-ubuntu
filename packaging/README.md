@@ -1,0 +1,17 @@
+# Ubuntu-style ecCodes packaging
+
+The package boundaries, multiarch metadata, development dependencies and documentation layout are based on [Ubuntu's ecCodes source package](https://packages.ubuntu.com/source/resolute/eccodes), in particular its `debian/control`, `*.install`, `*.docs`, `*.examples` and `*.links` files. The upstream copyright information is retained in `debian/copyright`.
+
+This repository builds the tagged upstream ECMWF source, rather than rebuilding Ubuntu's patched source package. It uses the five Ubuntu binary package names and file roles, with the repository's POSIX threading configuration. Fortran is enabled with each release's default GNU compiler; alternate compiler variants from newer Ubuntu packages are not built.
+
+- `debian/rules` builds shared and static libraries with ecbuild, sets the ABI SONAME to `.so.0`, uses multiarch install paths, and fixes the upstream pkg-config prefix for those paths.
+- `debian/libraries.cmake` gives static archives Ubuntu's `_static.a` names while preserving valid CMake exports. Runtime packages contain the real `.so.0` libraries; development packages contain the unversioned linker symlinks.
+- Debhelper generates ELF dependencies, shared-library metadata and ldconfig triggers. `dh_missing --fail-missing` rejects unassigned installed files. Automatic debug packages are disabled so exactly five packages are produced. The changelog timestamp comes from the upstream tarball so common documentation remains identical across architectures.
+- Documentation includes the HTML shipped in ECMWF's source tarball. The bundled jQuery file is replaced by a link to Ubuntu's `libjs-jquery` package.
+- Ubuntu's data-package maintscript is retained to migrate older BUFR table symlinks to directories when upgrading existing distro packages.
+- Data and documentation are `Architecture: all`; each build tests them, but only the AMD64 job uploads them to avoid duplicate release assets.
+- Versions are `UPSTREAM-1~CODENAME`, which sort after the old `UPSTREAM~CODENAME` combined package. Versioned `Breaks` and `Replaces` let the four newly separate packages take ownership of its files.
+
+CI runs `scripts/build-packages.sh` in a native Ubuntu container, then `scripts/test-packages.sh` in a fresh container. The latter checks package identities, file ownership, SONAME, GRIB decoding, pkg-config and CMake consumers, Fortran modules, and replacement of a fixture reproducing the legacy package's overlapping files and conflicts. It does not run the upstream test suite, which downloads external test data.
+
+`scripts/publish-packages.sh` adds all 24 release files (three architecture-dependent packages for each of two architectures, plus two architecture-independent packages, for each of three Ubuntu releases) to the signed APT repository using reprepro.

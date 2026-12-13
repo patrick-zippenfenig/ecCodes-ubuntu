@@ -9,17 +9,35 @@ curl -L https://patrick-zippenfenig.github.io/ecCodes-ubuntu/public.key | sudo g
 echo "deb https://patrick-zippenfenig.github.io/ecCodes-ubuntu/ jammy main" | sudo tee /etc/apt/sources.list.d/ecCodes-ubuntu.list
 
 sudo apt update
-sudo apt install libeccodes0
+sudo apt install libeccodes0 libeccodes-tools
 ```
 
 Note: Make sure to select `jammy`, `noble` or `resolute` above.
 
-Only one `libeccodes0` package is available that contains development header, GRIB tables and binaries like `grib_ls`. On the official Ubuntu ecCodes distribution they split between `libeccodes0`, `libeccodes-dev`, `libeccodes-data`, `libeccodes-tools` and `libeccodes-doc`. 
+Packages follow Ubuntu's split:
+
+| Package | Contents | Architecture |
+| --- | --- | --- |
+| `libeccodes0` | Versioned C and Fortran shared libraries | `amd64`, `arm64` |
+| `libeccodes-dev` | Headers, linker symlinks, static libraries, Fortran modules, CMake/pkg-config metadata, and examples | `amd64`, `arm64` |
+| `libeccodes-data` | GRIB/BUFR definitions, tables, and sample messages | `all` |
+| `libeccodes-tools` | Command-line tools such as `grib_ls` | `amd64`, `arm64` |
+| `libeccodes-doc` | HTML API documentation and release notes | `all` |
+
+`libeccodes0` automatically installs `libeccodes-data`. Install `libeccodes-dev` to compile applications and `libeccodes-doc` for documentation.
+
+When upgrading from this repository's older combined `libeccodes0` package, explicitly install the packages you need. To retain all previously bundled components:
+
+```bash
+sudo apt install libeccodes0 libeccodes-dev libeccodes-data libeccodes-tools libeccodes-doc
+```
+
+The split packages use versioned `Breaks`/`Replaces` to transfer files from the older combined package. They no longer declare that `libeccodes0` provides or conflicts with the other four packages.
 
 
 ## Contributing
 
-The ecCodes packages are built using GitHub Actions and the workflow is available [here](.github/workflows/build.yml). Each Ubuntu release is built in its own Docker container on a native GitHub-hosted runner: `ubuntu-24.04` for `amd64` and `ubuntu-24.04-arm` for `arm64`. No QEMU emulation is required. Each package is installed and checked in a fresh container before publishing. Packages are built using [FPM](https://github.com/jordansissel/fpm) and deployed as an APT repository directly on GitHub pages.
+The ecCodes packages are built using GitHub Actions and the workflow is available [here](.github/workflows/build.yml). Each Ubuntu release is built in its own Docker container on a native GitHub-hosted runner: `ubuntu-24.04` for `amd64` and `ubuntu-24.04-arm` for `arm64`. No QEMU emulation is required. The five packages are built with Debian debhelper and `dpkg-buildpackage`, with shared-library dependencies generated inside the target Ubuntu release. CI checks fresh installation, C/Fortran consumers, and upgrades from the old combined package. Packages are published to GitHub Releases and a signed APT repository on GitHub Pages. Data and documentation packages are published once per Ubuntu release and shared by both architectures. See [packaging notes](packaging/README.md) for details.
 
 To build a new version, a new tag (like `2.30.0`) must be pushed to this repository to trigger the workflow.
 

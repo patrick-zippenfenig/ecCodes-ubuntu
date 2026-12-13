@@ -17,15 +17,6 @@ jobs:
             runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
-          - distro: jammy
-            png_package: libpng16-16
-            netcdf_package: libnetcdf19
-          - distro: noble
-            png_package: libpng16-16t64
-            netcdf_package: libnetcdf19t64
-          - distro: resolute
-            png_package: libpng16-16t64
-            netcdf_package: libnetcdf22
 
     permissions:
       contents: read
@@ -44,64 +35,34 @@ jobs:
           tar -xzf eccodes.tar.gz
           mv "eccodes-${ECCODES_VERSION}-Source" eccodes
 
-      - name: Build on native runner
+      - name: Build native Debian packages
         run: |
           test "$(dpkg --print-architecture)" = "$ARCH"
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
-            --env ARCH --env DEBIAN_FRONTEND=noninteractive \
-            "ubuntu:$DISTRO" /bin/bash -euxo pipefail -c '
-              test "$(dpkg --print-architecture)" = "$ARCH"
-              apt-get update
-              apt-get -qq -y install build-essential cmake gfortran ecbuild libjpeg-dev libpng-dev flex bison quilt swig doxygen libboost-dev libhdf5-dev chrpath libaec-dev libnetcdf-dev libopenjp2-7-dev
-              cmake -S eccodes -B build -DCMAKE_INSTALL_PREFIX=/usr \
-                -DENABLE_ECCODES_THREADS=ON -DENABLE_NETCDF=1 -DENABLE_FORTRAN=0 \
-                -DENABLE_JPG=1 -DENABLE_MEMFS=0
-              cmake --build build --parallel "$(nproc)"
-              DESTDIR=/workspace/install cmake --install build
-              lib_dir="install/usr/lib/$(uname -m)-linux-gnu"
-              ln -s libeccodes.so "$lib_dir/libeccodes.so.0"
-            '
+            --env ARCH --env DISTRO --env ECCODES_VERSION \
+            "ubuntu:$DISTRO" bash scripts/build-packages.sh
 
-      - name: Install native packaging tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ruby ruby-dev build-essential
-          sudo gem install --no-document fpm -v 1.14.1
-
-      - name: Package
-        env:
-          PNG_PACKAGE: ${{ matrix.png_package }}
-          NETCDF_PACKAGE: ${{ matrix.netcdf_package }}
-        run: |
-          fpm -s dir -t deb -a "$ARCH" -C ./install \
-            -n libeccodes0 -v "${ECCODES_VERSION}~${DISTRO}" \
-            -d libaec0 -d libc6 -d libgfortran5 -d libgomp1 -d libopenjp2-7 \
-            -d "$PNG_PACKAGE" -d "$NETCDF_PACKAGE" \
-            --replaces libeccodes-doc --replaces libeccodes-tools \
-            --replaces libeccodes-data --replaces libeccodes-dev \
-            --provides libeccodes-doc --provides libeccodes-tools \
-            --provides libeccodes-data --provides libeccodes-dev \
-            --conflicts libeccodes-doc --conflicts libeccodes-tools \
-            --conflicts libeccodes-data --conflicts libeccodes-dev .
-
-      - name: Verify package installation
+      - name: Verify split packages
         run: |
           docker run --rm \
-            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
-            --env ECCODES_VERSION --env DISTRO --env ARCH \
-            --env DEBIAN_FRONTEND=noninteractive \
-            "ubuntu:$DISTRO" /bin/bash -euxo pipefail -c '
-              apt-get update
-              apt-get install -y "/workspace/libeccodes0_${ECCODES_VERSION}~${DISTRO}_${ARCH}.deb"
-              grib_ls -V
-            '
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" --workdir /workspace \
+            --env ARCH --env DISTRO --env ECCODES_VERSION \
+            "ubuntu:$DISTRO" bash scripts/test-packages.sh
+
+      - name: Select packages to publish
+        run: |
+          mkdir artifacts
+          cp packages/*_"$ARCH".deb artifacts/
+          if [ "$ARCH" = amd64 ]; then
+            cp packages/*_all.deb artifacts/
+          fi
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.distro }}-${{ matrix.arch }}
-          path: '*.deb'
+          path: 'artifacts/*.deb'
           if-no-files-found: error
 
   deploy:
@@ -118,115 +79,24 @@ jobs:
         with:
           pattern: packages-*
           merge-multiple: true
+          path: packages
 
       - name: Release
         uses: ncipollo/release-action@v1
         with:
           generateReleaseNotes: true
-          artifacts: |
-            libeccodes0_${{github.ref_name}}~jammy_amd64.deb
-            libeccodes0_${{github.ref_name}}~jammy_arm64.deb
-            libeccodes0_${{github.ref_name}}~noble_amd64.deb
-            libeccodes0_${{github.ref_name}}~noble_arm64.deb
-            libeccodes0_${{github.ref_name}}~resolute_amd64.deb
-            libeccodes0_${{github.ref_name}}~resolute_arm64.deb
+          artifacts: 'packages/*.deb'
+          artifactErrorsFailBuild: true
           draft: false
 
-      - name: Create API repo
-        uses: patrick-zippenfenig/apt-repo-action@master
-        with:
-          repo_supported_arch: |
-            amd64
-            arm64
-          repo_supported_version: |
-            jammy
-            noble
-            resolute
-          file: libeccodes0_${{github.ref_name}}~jammy_amd64.deb
-          file_target_version: jammy
-          public_key: ${{ secrets.GPG_PUBLIC }}
-          private_key: ${{ secrets.GPG_PRIVATE }}
-          key_passphrase: ""
-
-      - name: Create API repo
-        uses: patrick-zippenfenig/apt-repo-action@master
-        with:
-          repo_supported_arch: |
-            amd64
-            arm64
-          repo_supported_version: |
-            jammy
-            noble
-            resolute
-          file: libeccodes0_${{github.ref_name}}~jammy_arm64.deb
-          file_target_version: jammy
-          public_key: ${{ secrets.GPG_PUBLIC }}
-          private_key: ${{ secrets.GPG_PRIVATE }}
-          key_passphrase: ""
-
-      - name: Create API repo
-        uses: patrick-zippenfenig/apt-repo-action@master
-        with:
-          repo_supported_arch: |
-            amd64
-            arm64
-          repo_supported_version: |
-            jammy
-            noble
-            resolute
-          file: libeccodes0_${{github.ref_name}}~noble_amd64.deb
-          file_target_version: noble
-          public_key: ${{ secrets.GPG_PUBLIC }}
-          private_key: ${{ secrets.GPG_PRIVATE }}
-          key_passphrase: ""
-
-      - name: Create API repo
-        uses: patrick-zippenfenig/apt-repo-action@master
-        with:
-          repo_supported_arch: |
-            amd64
-            arm64
-          repo_supported_version: |
-            jammy
-            noble
-            resolute
-          file: libeccodes0_${{github.ref_name}}~noble_arm64.deb
-          file_target_version: noble
-          public_key: ${{ secrets.GPG_PUBLIC }}
-          private_key: ${{ secrets.GPG_PRIVATE }}
-          key_passphrase: ""
-
-      - name: Create API repo
-        uses: patrick-zippenfenig/apt-repo-action@master
-        with:
-          repo_supported_arch: |
-            amd64
-            arm64
-          repo_supported_version: |
-            jammy
-            noble
-            resolute
-          file: libeccodes0_${{github.ref_name}}~resolute_amd64.deb
-          file_target_version: resolute
-          public_key: ${{ secrets.GPG_PUBLIC }}
-          private_key: ${{ secrets.GPG_PRIVATE }}
-          key_passphrase: ""
-
-      - name: Create API repo
-        uses: patrick-zippenfenig/apt-repo-action@master
-        with:
-          repo_supported_arch: |
-            amd64
-            arm64
-          repo_supported_version: |
-            jammy
-            noble
-            resolute
-          file: libeccodes0_${{github.ref_name}}~resolute_arm64.deb
-          file_target_version: resolute
-          public_key: ${{ secrets.GPG_PUBLIC }}
-          private_key: ${{ secrets.GPG_PRIVATE }}
-          key_passphrase: ""
+      - name: Create APT repository
+        env:
+          ECCODES_VERSION: ${{ github.ref_name }}
+          GPG_PRIVATE: ${{ secrets.GPG_PRIVATE }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y reprepro gnupg
+          bash scripts/publish-packages.sh
 
       - name: Deploy 🚀
         uses: JamesIves/github-pages-deploy-action@v4

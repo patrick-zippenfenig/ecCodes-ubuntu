@@ -1,0 +1,91 @@
+Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: eccodes
+Upstream-Source: https://software.ecmwf.int/wiki/display/ECC/ecCodes+Home
+
+Files: *
+Copyright: Copyright (C) 2005-2013, ECMWF (The European Centre for Medium-Range Weather Forecasts)
+License: Apache-2.0
+
+Files: cmake/FindNumPy.cmake html/jquery.js
+Copyright: 2012 Continuum Analytics, Inc.
+License: Expat
+
+Files: src/eccodes/grib_yacc.*
+Copyright: 1984, 1989-1990, 2000-2012 Free Software Foundation, Inc.
+License: GPL-3+ with Bison-2.2 exception
+
+Files:  html/search/search.js
+Copyright: 2005-2016 ECMWF
+License: GPL
+
+Files: doxygen/doxypy.py
+Copyright: 
+ 2009 Philippe 'demod' Neumann (doxypy at demod dot org)
+ 2009 Gina 'foosel' Haeussge (gina at foosel dot net)
+License: GPL-2+
+
+Files:  debian/*
+Copyright: Copyright (C) 2016, Alastair McKinstry <mckinstry@debian.org>
+License: Apache-2.0
+
+License: Apache-2.0
+ This software is licensed under the terms of the Apache Licence Version 2.0
+ which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+ .
+ In applying this licence, ECMWF does not waive the privileges and immunities granted to it by
+ virtue of its status as an intergovernmental organisation nor does it submit to any jurisdiction.
+ .
+ The texts of this license can be found in /usr/share/common-licenses/Apache-2.0
+
+License: GPL-3+ with Bison-2.2 exception
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ The texts of this license can be found in /usr/share/common-licenses/GPL-3
+ .
+ As a special exception, you may create a larger work that contains
+ part or all of the Bison parser skeleton and distribute that work
+ under terms of your choice, so long as that work isn't itself a
+ parser generator using the skeleton or a modified version thereof
+ as a parser skeleton.  Alternatively, if you modify or redistribute
+ the parser skeleton itself, you may (at your option) remove this
+ special exception, which will cause the skeleton and the resulting
+ Bison output files to be licensed under the GNU General Public
+ License without this special exception.
+ .
+ This special exception was added by the Free Software Foundation in
+ version 2.2 of Bison.
+
+License: Expat
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ the Software, and to permit persons to whom the Software is furnished to do so,
+ subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+License: GPL
+ Licensed under the GNU Lesser General Public License which
+ incorporates the terms and conditions of version 3 of the GNU
+ General Public License.
+ On Debian, this license is at /usr/share/common-licenses/GPL
+
+License: GPL-2+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 2 of the License, or
+ (at your option) any later version.
+ On Debian, this license is at /usr/share/common-licenses/GPL-2

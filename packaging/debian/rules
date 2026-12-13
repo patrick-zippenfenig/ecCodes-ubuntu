@@ -1,0 +1,46 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/architecture.mk
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake --builddirectory=debian/build
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
+		-DCMAKE_INSTALL_INCLUDEDIR=include/$(DEB_HOST_MULTIARCH) \
+		-DBUILD_SHARED_LIBS=BOTH -DLIBS_VERSION=0 -DLIBS_SOVERSION=0 \
+		-DENABLE_FORTRAN=ON -DENABLE_ECCODES_THREADS=ON \
+		-DENABLE_NETCDF=ON -DENABLE_JPG=ON -DENABLE_PNG=ON -DENABLE_AEC=ON \
+		-DENABLE_MEMFS=OFF -DENABLE_INSTALL_ECCODES_DEFINITIONS=ON \
+		-DENABLE_INSTALL_ECCODES_SAMPLES=ON \
+		-DENABLE_RPATHS=OFF -DENABLE_RELATIVE_RPATHS=OFF \
+		-DENABLE_EXAMPLES=OFF -DENABLE_TESTS=OFF
+
+# The upstream suite downloads external test data; installation and consumer
+# tests run separately in a fresh container, using only the produced packages.
+override_dh_auto_test:
+
+execute_after_dh_auto_install:
+	# Upstream's relative pkg-config prefix assumes a non-multiarch libdir.
+	sed -i -e 's|^prefix=.*|prefix=/usr|' -e 's|-l$${libdir}/lib\([^ ]*\)\.so|-l\1|g' debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/pkgconfig/*.pc
+
+	# The exported static Fortran target links Threads::Threads.
+	printf '\ninclude(CMakeFindDependencyMacro)\nfind_dependency(Threads)\n' >> debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/cmake/eccodes/eccodes-config.cmake
+
+# Keep the documentation under its own package instead of debhelper's default
+# redirection of -doc content into the -dev documentation directory.
+override_dh_installdocs:
+	dh_installdocs -plibeccodes-doc --doc-main-package=libeccodes-doc
+	dh_installdocs -Nlibeccodes-doc
+
+# Do not silently lose files when a new upstream version changes its install.
+override_dh_missing:
+	dh_missing --fail-missing
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vgfortran:Depends=gfortran-$$(gfortran -dumpversion | cut -d. -f1)
