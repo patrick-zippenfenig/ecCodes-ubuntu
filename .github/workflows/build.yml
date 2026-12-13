@@ -1,5 +1,3 @@
-# multi platform build see https://github.com/laoshanxi/app-mesh/blob/main/.github/workflows/publish-github-release.yml
-
 on:
   push:
     tags:
@@ -9,70 +7,102 @@ name: Create repository
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
+        arch: [amd64, arm64]
+        distro: [jammy, noble, resolute]
         include:
-          - arch: arm64
-            variant: v8
           - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - distro: jammy
+            png_package: libpng16-16
+            netcdf_package: libnetcdf19
+          - distro: noble
+            png_package: libpng16-16t64
+            netcdf_package: libnetcdf19t64
+          - distro: resolute
+            png_package: libpng16-16t64
+            netcdf_package: libnetcdf22
 
     permissions:
       contents: read
-      packages: write
-      # This is used to complete the identity challenge
-      # with sigstore/fulcio when running outside of PRs.
-      id-token: write
+
+    env:
+      ECCODES_VERSION: ${{ github.ref_name }}
+      ARCH: ${{ matrix.arch }}
+      DISTRO: ${{ matrix.distro }}
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: ${{ matrix.arch }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-        with:
-          install: true
-
-      - name: Fetch Source code
+      - name: Fetch source code
         run: |
-          wget https://confluence.ecmwf.int/download/attachments/45757960/eccodes-${{github.ref_name}}-Source.tar.gz?api=v2 -O eccodes.tar.gz
+          wget "https://confluence.ecmwf.int/download/attachments/45757960/eccodes-${ECCODES_VERSION}-Source.tar.gz?api=v2" -O eccodes.tar.gz
           tar -xzf eccodes.tar.gz
-          mv eccodes-${{github.ref_name}}-Source eccodes
+          mv "eccodes-${ECCODES_VERSION}-Source" eccodes
 
-      - name: build with ubuntu22
+      - name: Build on native runner
         run: |
-          build_dir=build_ubuntu22_${{ matrix.arch }}
-          install_dir=install_ubuntu22_${{ matrix.arch }}
-          docker run --platform ${{ matrix.arch }} --rm --volume ${{ github.workspace }}:/workspace --workdir /workspace ubuntu:jammy /bin/sh -c "apt-get update && apt-get -qq -y install gfortran ecbuild libjpeg-dev libpng-dev flex bison quilt swig doxygen libboost-dev libhdf5-dev chrpath libaec-dev libnetcdf-dev libopenjp2-7-dev; mkdir $build_dir $install_dir; cd $build_dir; cmake -DCMAKE_INSTALL_PREFIX=/usr -D ENABLE_ECCODES_THREADS=ON -D ENABLE_NETCDF=1 -D ENABLE_FORTRAN=0 -D ENABLE_JPG=1 -D ENABLE_MEMFS=0 ../eccodes; make -j4; make install DESTDIR=../$install_dir; ln -s /usr/lib/\`uname -m\`-linux-gnu/libeccodes.so ../$install_dir/usr/lib/\`uname -m\`-linux-gnu/libeccodes.so.0"
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
+            --env ARCH --env DEBIAN_FRONTEND=noninteractive \
+            "ubuntu:$DISTRO" /bin/bash -euxo pipefail -c '
+              test "$(dpkg --print-architecture)" = "$ARCH"
+              apt-get update
+              apt-get -qq -y install build-essential cmake gfortran ecbuild libjpeg-dev libpng-dev flex bison quilt swig doxygen libboost-dev libhdf5-dev chrpath libaec-dev libnetcdf-dev libopenjp2-7-dev
+              cmake -S eccodes -B build -DCMAKE_INSTALL_PREFIX=/usr \
+                -DENABLE_ECCODES_THREADS=ON -DENABLE_NETCDF=1 -DENABLE_FORTRAN=0 \
+                -DENABLE_JPG=1 -DENABLE_MEMFS=0
+              cmake --build build --parallel "$(nproc)"
+              DESTDIR=/workspace/install cmake --install build
+              lib_dir="install/usr/lib/$(uname -m)-linux-gnu"
+              ln -s libeccodes.so "$lib_dir/libeccodes.so.0"
+            '
 
-      - name: build with ubuntu24
+      - name: Install native packaging tools
         run: |
-          build_dir=build_ubuntu24_${{ matrix.arch }}
-          install_dir=install_ubuntu24_${{ matrix.arch }}
-          docker run --platform ${{ matrix.arch }} --rm --volume ${{ github.workspace }}:/workspace --workdir /workspace ubuntu:noble /bin/sh -c "apt-get update && apt-get -qq -y install gfortran ecbuild libjpeg-dev libpng-dev flex bison quilt swig doxygen libboost-dev libhdf5-dev chrpath libaec-dev libnetcdf-dev libopenjp2-7-dev; mkdir $build_dir $install_dir; cd $build_dir; cmake -DCMAKE_INSTALL_PREFIX=/usr -D ENABLE_ECCODES_THREADS=ON -D ENABLE_NETCDF=1 -D ENABLE_FORTRAN=0 -D ENABLE_JPG=1 -D ENABLE_MEMFS=0 ../eccodes; make -j4; make install DESTDIR=../$install_dir; ln -s /usr/lib/\`uname -m\`-linux-gnu/libeccodes.so ../$install_dir/usr/lib/\`uname -m\`-linux-gnu/libeccodes.so.0"
+          sudo apt-get update
+          sudo apt-get install -y ruby ruby-dev build-essential
+          sudo gem install --no-document fpm -v 1.14.1
 
-      - name: Package ubuntu22
-        uses: gravitl/github-action-fpm@master
-        with:
-          fpm_args: "."
-          fpm_opts: "-s dir -t deb -a ${{ matrix.arch }} -C ./install_ubuntu22_${{ matrix.arch }} -n libeccodes0 -v ${{github.ref_name}}~jammy -d libaec0 -d libc6 -d libgfortran5 -d libgomp1 -d libopenjp2-7 -d libpng16-16 -d libnetcdf19 --replaces libeccodes-doc --replaces libeccodes-tools --replaces libeccodes-data --replaces libeccodes-dev --provides libeccodes-doc --provides libeccodes-tools --provides libeccodes-data --provides libeccodes-dev --conflicts libeccodes-doc --conflicts libeccodes-tools --conflicts libeccodes-data --conflicts libeccodes-dev"
+      - name: Package
+        env:
+          PNG_PACKAGE: ${{ matrix.png_package }}
+          NETCDF_PACKAGE: ${{ matrix.netcdf_package }}
+        run: |
+          fpm -s dir -t deb -a "$ARCH" -C ./install \
+            -n libeccodes0 -v "${ECCODES_VERSION}~${DISTRO}" \
+            -d libaec0 -d libc6 -d libgfortran5 -d libgomp1 -d libopenjp2-7 \
+            -d "$PNG_PACKAGE" -d "$NETCDF_PACKAGE" \
+            --replaces libeccodes-doc --replaces libeccodes-tools \
+            --replaces libeccodes-data --replaces libeccodes-dev \
+            --provides libeccodes-doc --provides libeccodes-tools \
+            --provides libeccodes-data --provides libeccodes-dev \
+            --conflicts libeccodes-doc --conflicts libeccodes-tools \
+            --conflicts libeccodes-data --conflicts libeccodes-dev .
 
-      - name: Package ubuntu24
-        uses: gravitl/github-action-fpm@master
-        with:
-          fpm_args: "."
-          fpm_opts: "-s dir -t deb -a ${{ matrix.arch }} -C ./install_ubuntu24_${{ matrix.arch }} -n libeccodes0 -v ${{github.ref_name}}~noble -d libaec0 -d libc6 -d libgfortran5 -d libgomp1 -d libopenjp2-7 -d libpng16-16 -d libnetcdf19 --replaces libeccodes-doc --replaces libeccodes-tools --replaces libeccodes-data --replaces libeccodes-dev --provides libeccodes-doc --provides libeccodes-tools --provides libeccodes-data --provides libeccodes-dev --conflicts libeccodes-doc --conflicts libeccodes-tools --conflicts libeccodes-data --conflicts libeccodes-dev"
+      - name: Verify package installation
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --env ECCODES_VERSION --env DISTRO --env ARCH \
+            --env DEBIAN_FRONTEND=noninteractive \
+            "ubuntu:$DISTRO" /bin/bash -euxo pipefail -c '
+              apt-get update
+              apt-get install -y "/workspace/libeccodes0_${ECCODES_VERSION}~${DISTRO}_${ARCH}.deb"
+              grib_ls -V
+            '
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.arch }}
-          path: |
-            *.deb
+          name: packages-${{ matrix.distro }}-${{ matrix.arch }}
+          path: '*.deb'
+          if-no-files-found: error
 
   deploy:
     runs-on: ubuntu-latest
@@ -82,15 +112,12 @@ jobs:
       - build
     if: ${{ github.event_name != 'pull_request' }}
     steps:
-      - uses: actions/checkout@v2
-      - name: Download arm64 packages
+      - uses: actions/checkout@v4
+      - name: Download packages
         uses: actions/download-artifact@v4
         with:
-          name: arm64
-      - name: Download amd64 packages
-        uses: actions/download-artifact@v4
-        with:
-          name: amd64
+          pattern: packages-*
+          merge-multiple: true
 
       - name: Release
         uses: ncipollo/release-action@v1
@@ -101,6 +128,8 @@ jobs:
             libeccodes0_${{github.ref_name}}~jammy_arm64.deb
             libeccodes0_${{github.ref_name}}~noble_amd64.deb
             libeccodes0_${{github.ref_name}}~noble_arm64.deb
+            libeccodes0_${{github.ref_name}}~resolute_amd64.deb
+            libeccodes0_${{github.ref_name}}~resolute_arm64.deb
           draft: false
 
       - name: Create API repo
@@ -112,6 +141,7 @@ jobs:
           repo_supported_version: |
             jammy
             noble
+            resolute
           file: libeccodes0_${{github.ref_name}}~jammy_amd64.deb
           file_target_version: jammy
           public_key: ${{ secrets.GPG_PUBLIC }}
@@ -127,6 +157,7 @@ jobs:
           repo_supported_version: |
             jammy
             noble
+            resolute
           file: libeccodes0_${{github.ref_name}}~jammy_arm64.deb
           file_target_version: jammy
           public_key: ${{ secrets.GPG_PUBLIC }}
@@ -142,6 +173,7 @@ jobs:
           repo_supported_version: |
             jammy
             noble
+            resolute
           file: libeccodes0_${{github.ref_name}}~noble_amd64.deb
           file_target_version: noble
           public_key: ${{ secrets.GPG_PUBLIC }}
@@ -157,8 +189,41 @@ jobs:
           repo_supported_version: |
             jammy
             noble
+            resolute
           file: libeccodes0_${{github.ref_name}}~noble_arm64.deb
           file_target_version: noble
+          public_key: ${{ secrets.GPG_PUBLIC }}
+          private_key: ${{ secrets.GPG_PRIVATE }}
+          key_passphrase: ""
+
+      - name: Create API repo
+        uses: patrick-zippenfenig/apt-repo-action@master
+        with:
+          repo_supported_arch: |
+            amd64
+            arm64
+          repo_supported_version: |
+            jammy
+            noble
+            resolute
+          file: libeccodes0_${{github.ref_name}}~resolute_amd64.deb
+          file_target_version: resolute
+          public_key: ${{ secrets.GPG_PUBLIC }}
+          private_key: ${{ secrets.GPG_PRIVATE }}
+          key_passphrase: ""
+
+      - name: Create API repo
+        uses: patrick-zippenfenig/apt-repo-action@master
+        with:
+          repo_supported_arch: |
+            amd64
+            arm64
+          repo_supported_version: |
+            jammy
+            noble
+            resolute
+          file: libeccodes0_${{github.ref_name}}~resolute_arm64.deb
+          file_target_version: resolute
           public_key: ${{ secrets.GPG_PUBLIC }}
           private_key: ${{ secrets.GPG_PRIVATE }}
           key_passphrase: ""
