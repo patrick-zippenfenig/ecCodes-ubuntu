@@ -110,6 +110,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Collect ECMWF release notes
+        run: python3 scripts/release-notes.py "$ECCODES_VERSION" > "$RUNNER_TEMP/release.md"
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Download packages
@@ -144,4 +146,4 @@ jobs:
           gh release create "$ECCODES_VERSION" packages/*.deb \
             --target "$GITHUB_SHA" \
             --title "$ECCODES_VERSION" \
-            --generate-notes
+            --notes-file "$RUNNER_TEMP/release.md"

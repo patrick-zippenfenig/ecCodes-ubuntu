@@ -18,7 +18,9 @@ CI runs `scripts/build-packages.sh` in a native Ubuntu container, then `scripts/
 
 `scripts/publish-packages.sh` adds all 24 release files (three architecture-dependent packages for each of two architectures, plus two architecture-independent packages, for each of three Ubuntu releases) to the signed APT repository using reprepro.
 
-The workflow deploys `repo/` with GitHub's official Pages artifact actions, waits for deployment success, then runs one `gh release create` command to create the tag, upload all packages, and publish the release with generated notes. Existing releases are not updated. If GitHub CLI leaves a partial draft after a failed upload, delete that draft before retrying the release step.
+The workflow deploys `repo/` with GitHub's official Pages artifact actions, waits for deployment success, then runs one `gh release create` command to create the tag, upload all packages, and publish the release. Existing releases are not updated. If GitHub CLI leaves a partial draft after a failed upload, delete that draft before retrying the release step.
+
+Run `python3 scripts/release-notes.py 2.50.0` from the repository root to preview the ECMWF release notes. They link to the announcement, the upstream GitHub release and the commit comparison with the preceding stable ECMWF release. The notes list each PR’s title, author and link. The script identifies PRs by number in merge and squash commit titles, so custom titles can omit a PR. If GitHub cannot supply PR details, the list uses commit summaries instead.
 
 Configure **Settings → Pages → Build and deployment → Source** as **GitHub Actions**. The `github-pages` environment must permit `main` for scheduled/manual runs and `*.*.*` tags for tag-triggered runs. The deployment job and its reusable-workflow caller grant `pages: write` and `id-token: write`; `contents: write` is used for releases. The site still includes the APT metadata and `.deb` files, uploaded as a deployment artifact. Existing `gh-pages` history is not rewritten.
 
