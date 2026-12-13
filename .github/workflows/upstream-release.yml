@@ -35,6 +35,8 @@ jobs:
     if: needs.check.outputs.version != ''
     permissions:
       contents: write
+      pages: write
+      id-token: write
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.check.outputs.version }}

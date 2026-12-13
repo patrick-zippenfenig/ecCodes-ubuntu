@@ -1,5 +1,5 @@
 // Used by actions/github-script. Only published X.Y.Z releases count as complete;
-// drafts left by a failed publication must remain eligible for another attempt.
+// drafts do not count as successfully published versions.
 function stableVersion(release) {
   if (!release || release.draft || release.prerelease) return null;
   const match = /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(release.tag_name);

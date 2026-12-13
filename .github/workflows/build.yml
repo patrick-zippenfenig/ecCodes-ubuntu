@@ -93,31 +93,27 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     needs:
       - build
     if: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
       - name: Download packages
         uses: actions/download-artifact@v8
         with:
           pattern: packages-*
           merge-multiple: true
           path: packages
-
-      - name: Prepare draft release
-        id: release
-        uses: ncipollo/release-action@v1
-        with:
-          tag: ${{ env.ECCODES_VERSION }}
-          commit: ${{ github.sha }}
-          generateReleaseNotes: true
-          artifacts: 'packages/*.deb'
-          artifactErrorsFailBuild: true
-          draft: true
-          prerelease: false
-          allowUpdates: true
-          updateOnlyUnreleased: true
 
       - name: Create APT repository
         env:
@@ -127,20 +123,18 @@ jobs:
           sudo apt-get install -y reprepro gnupg
           bash scripts/publish-packages.sh
 
-      - name: Deploy 🚀
-        uses: JamesIves/github-pages-deploy-action@v4
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
         with:
-          folder: repo
+          path: repo
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
 
       - name: Publish release after successful APT deployment
-        uses: actions/github-script@v9
-        env:
-          RELEASE_ID: ${{ steps.release.outputs.id }}
-        with:
-          retries: 3
-          script: |
-            await github.rest.repos.updateRelease({
-              ...context.repo,
-              release_id: Number(process.env.RELEASE_ID),
-              draft: false,
-            });
+        run: |
+          gh release create "$ECCODES_VERSION" packages/*.deb \
+            --target "$GITHUB_SHA" \
+            --title "$ECCODES_VERSION" \
+            --generate-notes

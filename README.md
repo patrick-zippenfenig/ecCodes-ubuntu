@@ -41,6 +41,8 @@ The ecCodes packages are built using GitHub Actions and the workflow is availabl
 
 The [upstream release workflow](.github/workflows/upstream-release.yml) checks `ecmwf/eccodes` daily at 05:23 UTC. When its latest stable release is newer than every stable release published here, it automatically builds and tests all six Ubuntu/architecture combinations, creates the matching tag and release assets, and publishes the APT repository. Drafts, prereleases, and versions already published here are skipped when selecting a new upstream version.
 
+Releases use GitHub CLI, and Pages uses GitHub's official artifact deployment actions. This keeps new binaries out of `gh-pages` Git history. Pages must use **GitHub Actions** as its publishing source, and the `github-pages` environment must allow `main` and version tags. See the [packaging notes](packaging/README.md) for deployment details.
+
 New architectures and distributions can be added on request. Please open an issue ticket.
 
 Contributions welcome!

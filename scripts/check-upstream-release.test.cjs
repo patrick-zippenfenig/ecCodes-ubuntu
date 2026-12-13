@@ -20,7 +20,7 @@ for (const [name, upstream, local, expected] of [
   ['reject prerelease suffixes', release('2.50.0-rc1'), [], ''],
   ['reject leading zeroes', release('02.50.0'), [], ''],
   ['reject shell characters', release('2.50.0; echo invalid'), [], ''],
-  ['retry failed draft publication', release('2.50.0'), [release('2.50.0', { draft: true })], '2.50.0'],
+  ['drafts do not count as published', release('2.50.0'), [release('2.50.0', { draft: true })], '2.50.0'],
   ['promote a local preview', release('2.50.0'), [release('2.50.0', { prerelease: true })], '2.50.0'],
   ['ignore unrelated local tags', release('2.50.0'), [release('apt-snapshot')], '2.50.0'],
 ]) {
