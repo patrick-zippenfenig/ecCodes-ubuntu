@@ -18,6 +18,8 @@ CI runs `scripts/build-packages.sh` in a native Ubuntu container, then `scripts/
 
 `scripts/publish-packages.sh` adds all 24 release files (three architecture-dependent packages for each of two architectures, plus two architecture-independent packages, for each of three Ubuntu releases) to the signed APT repository using reprepro.
 
+It uses `tree` to generate `index.html` directory listings with file sizes, omitting reprepro's internal `conf/` and `db/` directories.
+
 The workflow deploys `repo/` with GitHub's official Pages artifact actions, waits for deployment success, then runs one `gh release create` command to create the tag, upload all packages, and publish the release. Existing releases are not updated. If GitHub CLI leaves a partial draft after a failed upload, delete that draft before retrying the release step.
 
 Run `python3 scripts/release-notes.py 2.50.0` from the repository root to preview the ECMWF release notes. They link to the announcement, the upstream GitHub release and the commit comparison with the preceding stable ECMWF release. The notes list each PR’s title, author and link. The script identifies PRs by number in merge and squash commit titles, so custom titles can omit a PR. If GitHub cannot supply PR details, the list uses commit summaries instead.

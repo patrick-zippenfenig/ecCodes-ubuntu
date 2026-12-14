@@ -31,3 +31,11 @@ for distro in jammy noble resolute; do
         reprepro -b repo includedeb "$distro" "packages/${package}_${ECCODES_VERSION}-1~${distro}_all.deb"
     done
 done
+while IFS= read -r -d '' directory; do
+    (
+        cd "$directory"
+        tree -H ./ -L 1 -h --dirsfirst --noreport \
+            -I 'index.html|conf|db' -T "Index of ${directory#repo}/" \
+            -o index.html .
+    )
+done < <(find repo -type d \( -name conf -o -name db -o -name '.*' \) -prune -o -type d -print0)

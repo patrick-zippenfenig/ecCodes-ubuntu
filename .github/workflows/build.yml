@@ -126,7 +126,7 @@ jobs:
           GPG_PRIVATE: ${{ secrets.GPG_PRIVATE }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y reprepro gnupg
+          sudo apt-get install -y reprepro gnupg tree
           bash scripts/publish-packages.sh
 
       - name: Upload Pages artifact
