@@ -10,7 +10,7 @@ sudo apt update
 sudo apt install libeccodes0 libeccodes-tools
 ```
 
-The [install script](scripts/install.sh) detects your Ubuntu release and architecture and configures the APT repository with a repository-specific signing key. It requires `curl` and `gnupg` to be installed.
+The [install script](scripts/install.sh) detects your Ubuntu release and architecture and configures the APT repository with a repository-specific signing key. The signing key is embedded in the script.
 
 Packages follow Ubuntu's split:
 

@@ -22,32 +22,67 @@ main() {
         *) echo "This installer supports amd64 and arm64 only." >&2; exit 1 ;;
     esac
 
-    for command in curl gpg; do
-        if ! command -v "$command" > /dev/null; then
-            echo "Required command not found: $command. Install curl and gnupg before running this script." >&2
-            exit 1
-        fi
-    done
-
     work_dir=$(mktemp -d)
     trap 'rm -rf -- "$work_dir"' EXIT
-    curl -fsSL https://patrick-zippenfenig.github.io/ecCodes-ubuntu/public.key \
-        -o "$work_dir/public.key"
-    gpg --batch --dearmor -o "$work_dir/ecCodes-ubuntu.gpg" "$work_dir/public.key"
+    # Public key also available at https://patrick-zippenfenig.github.io/ecCodes-ubuntu/public.key
+    cat > "$work_dir/ecCodes-ubuntu.asc" <<'PUBLIC_KEY'
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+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
+qERUR3/FMTr1eu3T8qSoXRoIBdrAX326
+=gHwA
+-----END PGP PUBLIC KEY BLOCK-----
+PUBLIC_KEY
     install -d -m 0755 /etc/apt/keyrings
-    install -m 0644 "$work_dir/ecCodes-ubuntu.gpg" /etc/apt/keyrings/ecCodes-ubuntu.gpg
+    install -m 0644 "$work_dir/ecCodes-ubuntu.asc" /etc/apt/keyrings/ecCodes-ubuntu.asc
 
     cat > "$work_dir/ecCodes-ubuntu.sources" <<EOF
 Types: deb
 URIs: https://patrick-zippenfenig.github.io/ecCodes-ubuntu/
 Suites: $VERSION_CODENAME
 Components: main
-Signed-By: /etc/apt/keyrings/ecCodes-ubuntu.gpg
+Signed-By: /etc/apt/keyrings/ecCodes-ubuntu.asc
 EOF
     install -m 0644 "$work_dir/ecCodes-ubuntu.sources" /etc/apt/sources.list.d/ecCodes-ubuntu.sources
 
-    # Replace files created by the previous README instructions.
-    rm -f /etc/apt/sources.list.d/ecCodes-ubuntu.list /etc/apt/trusted.gpg.d/ecCodes-ubuntu.gpg
+    # Replace files created by previous installation instructions.
+    rm -f /etc/apt/sources.list.d/ecCodes-ubuntu.list /etc/apt/trusted.gpg.d/ecCodes-ubuntu.gpg \
+        /etc/apt/keyrings/ecCodes-ubuntu.gpg
     echo "Repository configured. Run sudo apt update, then install the ecCodes packages you need."
 }
 
