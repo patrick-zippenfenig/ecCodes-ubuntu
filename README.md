@@ -25,6 +25,16 @@ Packages follow Ubuntu's split:
 `libeccodes0` automatically installs `libeccodes-data`. Install `libeccodes-dev` to compile applications and `libeccodes-doc` for documentation.
 
 
+## Automated deployments
+
+Configure the APT repository and install ecCodes with your preferred tool:
+
+- [Ansible](docs/ansible.md)
+- [Puppet](docs/puppet.md)
+- [Chef](docs/chef.md)
+- [Salt](docs/salt.md)
+- [cloud-init](docs/cloud-init.md)
+
 ## Contributing
 
 The ecCodes packages are built using GitHub Actions and the workflow is available [here](.github/workflows/build.yml). Each Ubuntu release is built in its own Docker container on a native GitHub-hosted runner. The packages are built with Debian `debhelper` and `dpkg-buildpackage`. Packages are published to GitHub Releases and a signed APT repository on GitHub Pages. See [packaging notes](packaging/README.md) for details.
