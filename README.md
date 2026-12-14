@@ -5,14 +5,12 @@ Prebuilt [ECMWF ecCodes](https://github.com/ecmwf/eccodes) packages for Ubuntu `
 The prebuilt ecCodes packages are used to get the latest ECMWF ecCodes library for the open source weather api https://open-meteo.com.
 
 ```bash
-curl -L https://patrick-zippenfenig.github.io/ecCodes-ubuntu/public.key | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/ecCodes-ubuntu.gpg > /dev/null
-echo "deb https://patrick-zippenfenig.github.io/ecCodes-ubuntu/ jammy main" | sudo tee /etc/apt/sources.list.d/ecCodes-ubuntu.list
-
+curl -fsSL https://raw.githubusercontent.com/patrick-zippenfenig/ecCodes-ubuntu/main/scripts/install.sh | sudo bash
 sudo apt update
 sudo apt install libeccodes0 libeccodes-tools
 ```
 
-Note: Make sure to select `jammy`, `noble` or `resolute` above.
+The [install script](scripts/install.sh) detects your Ubuntu release and architecture and configures the APT repository with a repository-specific signing key. It requires `curl` and `gnupg` to be installed. It supports `jammy`, `noble` and `resolute` on `amd64` and `arm64`, and replaces repository files created by the previous instructions.
 
 Packages follow Ubuntu's split:
 
